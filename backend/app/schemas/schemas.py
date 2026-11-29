@@ -49,7 +49,7 @@ class DevelopmentCreate(BaseModel):
     summary: str
     why_it_matters: str
     implications: Optional[str] = None
-    industry_id: int
+    industry_id: Optional[int] = None
     topic_id: Optional[int] = None
     source_name: str
     source_url: str

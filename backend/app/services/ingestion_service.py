@@ -1,28 +1,68 @@
 import json
 from typing import Dict, Any, List, Optional
-from datetime import datetime
+from datetime import datetime, timezone
 from app.core.sqlite_db import get_connection
 from app.services.deduplication import check_for_duplicate, canonicalize_url
+from app.services.categorization import classify_development
 
 def ingest_development(data: Dict[str, Any], similarity_threshold: float = 0.70) -> Dict[str, Any]:
     """
-    Ingests a development while checking for duplicates against all existing records.
+    Ingests a development while checking for duplicates against all existing records
+    and automatically classifying into relevant industries and topics.
+    
+    Categorization logic:
+    - Runs automatic classification on title, summary, why_it_matters, implications, content.
+    - If manual industry_id is explicitly provided and valid, it is preserved unless
+      the caller left it unset or defaulted, or if classification provides a high-confidence match.
+    - If no topic_id is provided, automatically assigns the classified topic.
+    - Preserves existing manual categories if incoming prediction has low confidence.
     
     If duplicate detected:
     - Retains the existing record.
     - Appends the new source to development_sources (if not already recorded).
     - Updates fields if the new candidate contains more comprehensive text or higher metrics.
-    - Returns status 'duplicate_merged' with the matched record ID.
+    - Returns status 'duplicate_merged' with the matched record ID and classification metadata.
     
     If unique:
-    - Inserts a new development into intelligence_developments.
+    - Inserts a new development into intelligence_developments with classified industry and topic.
     - Adds the primary source to development_sources.
-    - Returns status 'created' with the new record ID.
+    - Returns status 'created' with the new record ID and classification details.
     """
     conn = get_connection()
     cursor = conn.cursor()
 
-    # 1. Fetch existing developments
+    # 1. Run automatic categorization
+    user_provided_industry = data.get("industry_id")
+    user_provided_topic = data.get("topic_id")
+    
+    classification = classify_development(
+        title=data.get("title"),
+        summary=data.get("summary"),
+        why_it_matters=data.get("why_it_matters"),
+        implications=data.get("implications"),
+        content=data.get("content"),
+        existing_industry_id=user_provided_industry,
+        existing_topic_id=user_provided_topic
+    )
+
+    # Determine final industry_id and topic_id
+    # Rule: If caller provided a specific industry_id (e.g. manual assignment), preserve it
+    # unless classification is confident and caller did not provide one.
+    if user_provided_industry is not None:
+        final_industry_id = user_provided_industry
+    elif classification.is_confident:
+        final_industry_id = classification.primary_industry_id
+    else:
+        final_industry_id = classification.primary_industry_id or 1
+
+    if user_provided_topic is not None:
+        final_topic_id = user_provided_topic
+    elif classification.is_confident and classification.primary_topic_id is not None:
+        final_topic_id = classification.primary_topic_id
+    else:
+        final_topic_id = None
+
+    # 2. Fetch existing developments for deduplication
     cursor.execute("""
     SELECT id, title, summary, why_it_matters, implications, source_name, source_url, importance_score, relevance_score
     FROM intelligence_developments
@@ -30,7 +70,7 @@ def ingest_development(data: Dict[str, Any], similarity_threshold: float = 0.70)
     existing_rows = cursor.fetchall()
     existing_list = [dict(row) for row in existing_rows]
 
-    # 2. Check for duplicate
+    # 3. Check for duplicate
     dup_result = check_for_duplicate(data, existing_list, similarity_threshold=similarity_threshold)
 
     if dup_result.is_duplicate and dup_result.matched_id is not None:
@@ -55,7 +95,7 @@ def ingest_development(data: Dict[str, Any], similarity_threshold: float = 0.70)
                 matched_id,
                 data.get("source_name", "Secondary Source"),
                 data.get("source_url", ""),
-                data.get("published_at", datetime.utcnow().isoformat())
+                data.get("published_at", datetime.now(timezone.utc).isoformat())
             ))
             source_added = True
 
@@ -81,6 +121,11 @@ def ingest_development(data: Dict[str, Any], similarity_threshold: float = 0.70)
             updates.append("relevance_score = ?")
             params.append(cand_relevance)
 
+        # If existing record has no topic and classification identified one with high confidence
+        if not matched_row.get("topic_id") and final_topic_id:
+            updates.append("topic_id = ?")
+            params.append(final_topic_id)
+
         if updates:
             params.append(matched_id)
             cursor.execute(f"UPDATE intelligence_developments SET {', '.join(updates)} WHERE id = ?", tuple(params))
@@ -94,11 +139,18 @@ def ingest_development(data: Dict[str, Any], similarity_threshold: float = 0.70)
             "match_reason": dup_result.match_reason,
             "similarity": dup_result.similarity,
             "secondary_source_added": source_added,
+            "classification": {
+                "industry_id": final_industry_id,
+                "topic_id": final_topic_id,
+                "confidence": classification.confidence,
+                "matched_categories": classification.matched_categories,
+                "fallback_used": classification.fallback_used
+            },
             "message": f"Signal duplicate identified ({dup_result.match_reason}). Sources consolidated into signal #{matched_id}."
         }
 
-    # 3. Insert unique development
-    pub_at = data.get("published_at") or datetime.utcnow().isoformat()
+    # 4. Insert unique development
+    pub_at = data.get("published_at") or datetime.now(timezone.utc).isoformat()
     cursor.execute("""
     INSERT INTO intelligence_developments 
     (title, summary, why_it_matters, implications, industry_id, topic_id, source_name, source_url, published_at, importance_score, relevance_score, sentiment, status)
@@ -108,8 +160,8 @@ def ingest_development(data: Dict[str, Any], similarity_threshold: float = 0.70)
         data["summary"],
         data["why_it_matters"],
         data.get("implications"),
-        data.get("industry_id", 1),
-        data.get("topic_id"),
+        final_industry_id,
+        final_topic_id,
         data.get("source_name", "Primary Source"),
         data.get("source_url", ""),
         pub_at,
@@ -137,5 +189,12 @@ def ingest_development(data: Dict[str, Any], similarity_threshold: float = 0.70)
     return {
         "status": "created",
         "id": new_id,
-        "message": f"New unique intelligence signal #{new_id} ingested successfully."
+        "classification": {
+            "industry_id": final_industry_id,
+            "topic_id": final_topic_id,
+            "confidence": classification.confidence,
+            "matched_categories": classification.matched_categories,
+            "fallback_used": classification.fallback_used
+        },
+        "message": f"New unique intelligence signal #{new_id} ingested and classified successfully."
     }

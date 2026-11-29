@@ -34,7 +34,7 @@ function saveBookmarks(ids: number[]): void {
   }
 }
 
-export function useBookmarks() {
+export function useBookmarks(onBookmarkChange?: (isSaved: boolean, id: number) => void) {
   const [bookmarkedIds, setBookmarkedIds] = useState<number[]>(getInitialBookmarks);
 
   // Sync state across window storage events if user has multiple tabs open
@@ -60,9 +60,12 @@ export function useBookmarks() {
       const exists = prev.includes(id);
       const next = exists ? prev.filter((item) => item !== id) : [...prev, id];
       saveBookmarks(next);
+      if (onBookmarkChange) {
+        onBookmarkChange(!exists, id);
+      }
       return next;
     });
-  }, []);
+  }, [onBookmarkChange]);
 
   return {
     bookmarkedIds,

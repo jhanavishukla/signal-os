@@ -14,6 +14,7 @@ import { FeedEmptyState } from '../components/FeedEmptyState';
 import { FeedErrorState } from '../components/FeedErrorState';
 import { CategoryNav, CategoryId, CATEGORIES } from '../components/CategoryNav';
 import { useBookmarks } from '../hooks/useBookmarks';
+import { useToast } from '../context/ToastContext';
 import { NavTab } from '../components/Sidebar';
 
 interface DashboardPageProps {
@@ -129,7 +130,17 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
   onNavigate
 }) => {
   const [selectedCategory, setSelectedCategory] = useState<CategoryId>('all');
-  const { isBookmarked, toggleBookmark } = useBookmarks();
+  const toast = useToast();
+
+  const handleBookmarkNotification = (isSaved: boolean) => {
+    if (isSaved) {
+      toast.success('Signal saved successfully');
+    } else {
+      toast.info('Bookmark removed');
+    }
+  };
+
+  const { isBookmarked, toggleBookmark } = useBookmarks(handleBookmarkNotification);
 
   // Filter developments based on selected category
   const filteredDevelopments = useMemo(() => {

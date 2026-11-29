@@ -7,9 +7,10 @@ import { ExplorePage } from './pages/ExplorePage';
 import { ProfilePage } from './pages/ProfilePage';
 import { apiService, mockData } from './services/api';
 import { UserProfile, Industry, Topic, IntelligenceDevelopment, Briefing } from './types';
-import { Bell, Sparkles, RefreshCw } from 'lucide-react';
+import { ToastProvider, useToast } from './context/ToastContext';
+import { RefreshCw } from 'lucide-react';
 
-export function App() {
+function SignalOSApp() {
   const [currentTab, setCurrentTab] = useState<NavTab>('dashboard');
   const [profile, setProfile] = useState<UserProfile>(mockData.profile);
   const [industries, setIndustries] = useState<Industry[]>(mockData.industries);
@@ -17,9 +18,10 @@ export function App() {
   const [briefings, setBriefings] = useState<Briefing[]>(mockData.briefings);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const toast = useToast();
 
   // Load from backend
-  const loadData = async () => {
+  const loadData = async (isManualRefresh = false) => {
     setLoading(true);
     setError(null);
     try {
@@ -33,16 +35,23 @@ export function App() {
       setIndustries(indData);
       setDevelopments(devData);
       setBriefings(briefData);
+      if (isManualRefresh) {
+        toast.success('Intelligence feed refreshed');
+      }
     } catch (err: any) {
       console.warn("Failed to load intelligence feed:", err);
-      setError(err?.message || "Failed to establish real-time link with intelligence service.");
+      const errMsg = err?.message || "Failed to establish real-time link with intelligence service.";
+      setError(errMsg);
+      if (isManualRefresh) {
+        toast.error('Unable to refresh intelligence stream');
+      }
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    loadData();
+    loadData(false);
   }, []);
 
   // Handle follow / unfollow topic
@@ -90,7 +99,7 @@ export function App() {
             </div>
 
             <button 
-              onClick={loadData}
+              onClick={() => loadData(true)}
               disabled={loading}
               className="p-2 rounded-lg bg-surface-subtle hover:bg-surface-hover text-slate-400 hover:text-white border border-border-subtle transition-colors disabled:opacity-50"
               title="Refresh intelligence stream"
@@ -110,7 +119,7 @@ export function App() {
               industries={industries}
               isLoading={loading}
               error={error}
-              onRetry={loadData}
+              onRetry={() => loadData(true)}
               onNavigate={setCurrentTab}
             />
           )}
@@ -122,7 +131,7 @@ export function App() {
               topics={allTopics}
               isLoading={loading}
               error={error}
-              onRetry={loadData}
+              onRetry={() => loadData(true)}
             />
           )}
 
@@ -153,6 +162,14 @@ export function App() {
         </main>
       </div>
     </div>
+  );
+}
+
+export function App() {
+  return (
+    <ToastProvider>
+      <SignalOSApp />
+    </ToastProvider>
   );
 }
 

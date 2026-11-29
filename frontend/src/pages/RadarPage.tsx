@@ -11,6 +11,7 @@ import { FeedSkeleton } from '../components/FeedSkeleton';
 import { FeedEmptyState } from '../components/FeedEmptyState';
 import { FeedErrorState } from '../components/FeedErrorState';
 import { useBookmarks } from '../hooks/useBookmarks';
+import { useToast } from '../context/ToastContext';
 
 interface RadarPageProps {
   developments: IntelligenceDevelopment[];
@@ -34,7 +35,17 @@ export const RadarPage: React.FC<RadarPageProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [minImportance, setMinImportance] = useState<number>(7.0);
   const [sortBy, setSortBy] = useState<'relevance' | 'importance' | 'recent'>('relevance');
-  const { isBookmarked, toggleBookmark } = useBookmarks();
+  const toast = useToast();
+
+  const handleBookmarkNotification = (isSaved: boolean) => {
+    if (isSaved) {
+      toast.success('Signal saved successfully');
+    } else {
+      toast.info('Bookmark removed');
+    }
+  };
+
+  const { isBookmarked, toggleBookmark } = useBookmarks(handleBookmarkNotification);
 
   // Filter topics based on selected industry
   const availableTopics = selectedIndustry === 'all' 

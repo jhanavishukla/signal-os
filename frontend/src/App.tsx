@@ -2,12 +2,14 @@ import React, { useState, useEffect } from 'react';
 import { Sidebar, NavTab } from './components/Sidebar';
 import { DashboardPage } from './pages/DashboardPage';
 import { RadarPage } from './pages/RadarPage';
+import { SavedSignalsPage } from './pages/SavedSignalsPage';
 import { BriefingsPage } from './pages/BriefingsPage';
 import { ExplorePage } from './pages/ExplorePage';
 import { ProfilePage } from './pages/ProfilePage';
 import { apiService, mockData } from './services/api';
 import { UserProfile, Industry, Topic, IntelligenceDevelopment, Briefing } from './types';
 import { ToastProvider, useToast } from './context/ToastContext';
+import { useBookmarks } from './hooks/useBookmarks';
 import { RefreshCw } from 'lucide-react';
 
 function SignalOSApp() {
@@ -19,6 +21,7 @@ function SignalOSApp() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const toast = useToast();
+  const { bookmarkedIds } = useBookmarks();
 
   // Load from backend
   const loadData = async (isManualRefresh = false) => {
@@ -78,6 +81,7 @@ function SignalOSApp() {
         currentTab={currentTab}
         onSelectTab={setCurrentTab}
         followedCount={profile.followed_topics.length}
+        savedCount={bookmarkedIds.length}
       />
 
       {/* Main Content Area */}
@@ -88,7 +92,7 @@ function SignalOSApp() {
             <span className="text-xs font-semibold text-slate-400">Workspace</span>
             <span className="text-slate-600">/</span>
             <span className="text-xs font-medium text-slate-200 capitalize">
-              {currentTab === 'dashboard' ? 'Intelligence Desk' : currentTab}
+              {currentTab === 'dashboard' ? 'Intelligence Desk' : currentTab === 'saved' ? 'Saved Signals' : currentTab}
             </span>
           </div>
 
@@ -132,6 +136,13 @@ function SignalOSApp() {
               isLoading={loading}
               error={error}
               onRetry={() => loadData(true)}
+            />
+          )}
+
+          {currentTab === 'saved' && (
+            <SavedSignalsPage
+              developments={developments}
+              onNavigate={setCurrentTab}
             />
           )}
 

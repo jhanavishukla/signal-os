@@ -1,30 +1,34 @@
 import React from 'react';
 import { 
-  Compass, 
-  Layers, 
   FileText, 
   Compass as ExploreIcon, 
   User, 
   Radio, 
-  Sparkles,
   ChevronRight,
-  TrendingUp,
-  Activity
+  Activity,
+  Bookmark
 } from 'lucide-react';
 import { cn } from '../lib/utils';
 
-export type NavTab = 'dashboard' | 'radar' | 'briefings' | 'explore' | 'profile';
+export type NavTab = 'dashboard' | 'radar' | 'saved' | 'briefings' | 'explore' | 'profile';
 
 interface SidebarProps {
   currentTab: NavTab;
   onSelectTab: (tab: NavTab) => void;
   followedCount: number;
+  savedCount?: number;
 }
 
-export const Sidebar: React.FC<SidebarProps> = ({ currentTab, onSelectTab, followedCount }) => {
-  const navItems: { id: NavTab; label: string; icon: React.ElementType; badge?: string }[] = [
+export const Sidebar: React.FC<SidebarProps> = ({ 
+  currentTab, 
+  onSelectTab, 
+  followedCount,
+  savedCount = 0 
+}) => {
+  const navItems: { id: NavTab; label: string; icon: React.ElementType; badge?: string; count?: number }[] = [
     { id: 'dashboard', label: 'Intelligence Desk', icon: Activity },
     { id: 'radar', label: 'Industry Radar', icon: Radio, badge: 'Live' },
+    { id: 'saved', label: 'Saved Signals', icon: Bookmark, count: savedCount },
     { id: 'briefings', label: 'Executive Briefings', icon: FileText },
     { id: 'explore', label: 'Explore & Follow', icon: ExploreIcon },
     { id: 'profile', label: 'Profile & Priorities', icon: User },
@@ -76,6 +80,16 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentTab, onSelectTab, follo
                   {item.badge && (
                     <span className="text-[10px] font-semibold tracking-wide uppercase px-1.5 py-0.2 rounded bg-signal-cyan/15 text-signal-cyan border border-signal-cyan/30">
                       {item.badge}
+                    </span>
+                  )}
+                  {typeof item.count === 'number' && (
+                    <span className={cn(
+                      "text-[10px] font-mono px-1.5 py-0.5 rounded transition-colors",
+                      isActive
+                        ? "bg-signal-cyan/20 text-signal-cyan border border-signal-cyan/30 font-semibold"
+                        : "bg-surface-subtle text-slate-400 group-hover:text-slate-200"
+                    )}>
+                      {item.count}
                     </span>
                   )}
                 </button>

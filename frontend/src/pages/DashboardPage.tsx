@@ -13,6 +13,7 @@ import { FeedSkeleton } from '../components/FeedSkeleton';
 import { FeedEmptyState } from '../components/FeedEmptyState';
 import { FeedErrorState } from '../components/FeedErrorState';
 import { CategoryNav, CategoryId, CATEGORIES } from '../components/CategoryNav';
+import { useBookmarks } from '../hooks/useBookmarks';
 import { NavTab } from '../components/Sidebar';
 
 interface DashboardPageProps {
@@ -128,6 +129,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
   onNavigate
 }) => {
   const [selectedCategory, setSelectedCategory] = useState<CategoryId>('all');
+  const { isBookmarked, toggleBookmark } = useBookmarks();
 
   // Filter developments based on selected category
   const filteredDevelopments = useMemo(() => {
@@ -276,7 +278,12 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                       </span>
                     )}
                   </div>
-                  <DevelopmentCard development={topDevelopment} featured={true} />
+                  <DevelopmentCard 
+                    development={topDevelopment} 
+                    featured={true} 
+                    isBookmarked={isBookmarked(topDevelopment.id)}
+                    onToggleBookmark={toggleBookmark}
+                  />
                 </div>
               )}
 
@@ -288,7 +295,12 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                   </h3>
                   <div className="space-y-3">
                     {recentDevelopments.map((dev) => (
-                      <DevelopmentCard key={dev.id} development={dev} />
+                      <DevelopmentCard 
+                        key={dev.id} 
+                        development={dev} 
+                        isBookmarked={isBookmarked(dev.id)}
+                        onToggleBookmark={toggleBookmark}
+                      />
                     ))}
                   </div>
                 </div>

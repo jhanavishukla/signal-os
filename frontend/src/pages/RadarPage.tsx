@@ -10,6 +10,7 @@ import { DevelopmentCard } from '../components/DevelopmentCard';
 import { FeedSkeleton } from '../components/FeedSkeleton';
 import { FeedEmptyState } from '../components/FeedEmptyState';
 import { FeedErrorState } from '../components/FeedErrorState';
+import { useBookmarks } from '../hooks/useBookmarks';
 
 interface RadarPageProps {
   developments: IntelligenceDevelopment[];
@@ -33,6 +34,7 @@ export const RadarPage: React.FC<RadarPageProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [minImportance, setMinImportance] = useState<number>(7.0);
   const [sortBy, setSortBy] = useState<'relevance' | 'importance' | 'recent'>('relevance');
+  const { isBookmarked, toggleBookmark } = useBookmarks();
 
   // Filter topics based on selected industry
   const availableTopics = selectedIndustry === 'all' 
@@ -221,7 +223,12 @@ export const RadarPage: React.FC<RadarPageProps> = ({
           />
         ) : (
           filteredDevelopments.map(dev => (
-            <DevelopmentCard key={dev.id} development={dev} />
+            <DevelopmentCard 
+              key={dev.id} 
+              development={dev} 
+              isBookmarked={isBookmarked(dev.id)}
+              onToggleBookmark={toggleBookmark}
+            />
           ))
         )}
       </div>

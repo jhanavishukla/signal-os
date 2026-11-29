@@ -1,14 +1,21 @@
 import React from 'react';
-import { ExternalLink, Sparkles, TrendingUp, AlertTriangle, ArrowUpRight } from 'lucide-react';
+import { Sparkles, ArrowUpRight, Bookmark } from 'lucide-react';
 import { IntelligenceDevelopment } from '../types';
 import { cn } from '../lib/utils';
 
 interface DevelopmentCardProps {
   development: IntelligenceDevelopment;
   featured?: boolean;
+  isBookmarked?: boolean;
+  onToggleBookmark?: (id: number) => void;
 }
 
-export const DevelopmentCard: React.FC<DevelopmentCardProps> = ({ development, featured = false }) => {
+export const DevelopmentCard: React.FC<DevelopmentCardProps> = ({ 
+  development, 
+  featured = false,
+  isBookmarked = false,
+  onToggleBookmark
+}) => {
   const getSentimentBadge = (sentiment: string) => {
     switch (sentiment) {
       case 'bullish':
@@ -29,10 +36,19 @@ export const DevelopmentCard: React.FC<DevelopmentCardProps> = ({ development, f
     minute: '2-digit'
   });
 
+  const handleBookmarkClick = (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (onToggleBookmark) {
+      onToggleBookmark(development.id);
+    }
+  };
+
   return (
     <article className={cn(
-      "group relative rounded-xl border border-border-subtle bg-surface-card p-5 transition-all duration-200 hover:border-signal-indigo/40 hover:bg-surface hover:shadow-xl hover:shadow-indigo-950/20",
-      featured ? "border-signal-indigo/30 bg-surface/90 ring-1 ring-signal-indigo/20" : ""
+      "group relative rounded-xl border bg-surface-card p-5 transition-all duration-200 hover:border-signal-indigo/40 hover:bg-surface hover:shadow-xl hover:shadow-indigo-950/20",
+      featured ? "border-signal-indigo/30 bg-surface/90 ring-1 ring-signal-indigo/20" : "border-border-subtle",
+      isBookmarked ? "border-signal-cyan/40 bg-surface-subtle/40 shadow-sm shadow-cyan-950/20" : ""
     )}>
       {/* Top Meta Header */}
       <div className="flex items-center justify-between gap-2 mb-3">
@@ -50,7 +66,7 @@ export const DevelopmentCard: React.FC<DevelopmentCardProps> = ({ development, f
           {getSentimentBadge(development.sentiment)}
         </div>
 
-        {/* Scores */}
+        {/* Scores & Bookmark Action */}
         <div className="flex items-center gap-2 text-xs font-mono">
           <div className="flex items-center gap-1 text-slate-400 bg-surface-subtle px-2 py-0.5 rounded border border-border-subtle" title="Relevance to your profile & tracked topics">
             <span className="text-slate-400 text-[10px] uppercase font-sans">Match</span>
@@ -59,6 +75,36 @@ export const DevelopmentCard: React.FC<DevelopmentCardProps> = ({ development, f
           <div className="flex items-center gap-1 text-slate-400 bg-surface-subtle px-2 py-0.5 rounded border border-border-subtle" title="Overall strategic industry importance">
             <span className="text-slate-400 text-[10px] uppercase font-sans">Impact</span>
             <span className="text-white font-bold">{development.importance_score.toFixed(1)}/10</span>
+          </div>
+
+          {/* Bookmark Button with Tooltip */}
+          <div className="relative group/bookmark flex items-center">
+            <button
+              type="button"
+              onClick={handleBookmarkClick}
+              aria-label={isBookmarked ? "Remove bookmark" : "Save signal"}
+              aria-pressed={isBookmarked}
+              className={cn(
+                "p-1.5 rounded-lg border transition-all duration-150 flex items-center justify-center focus:outline-none focus:ring-1 focus:ring-signal-cyan",
+                isBookmarked
+                  ? "bg-signal-cyan/15 border-signal-cyan/40 text-signal-cyan hover:bg-signal-cyan/25"
+                  : "bg-surface-subtle/80 border-border-subtle text-slate-400 hover:text-signal-cyan hover:border-slate-700 hover:bg-surface-hover"
+              )}
+            >
+              <Bookmark
+                className={cn(
+                  "h-3.5 w-3.5 transition-transform duration-150",
+                  isBookmarked ? "fill-signal-cyan text-signal-cyan scale-105" : "text-current"
+                )}
+              />
+            </button>
+            {/* Subtle Tooltip */}
+            <span
+              role="tooltip"
+              className="pointer-events-none absolute -top-8 right-0 z-30 opacity-0 group-hover/bookmark:opacity-100 transition-opacity duration-150 whitespace-nowrap rounded bg-slate-900 border border-slate-700/80 px-2 py-0.5 text-[10px] font-sans text-slate-200 shadow-md"
+            >
+              {isBookmarked ? "Remove bookmark" : "Save signal"}
+            </span>
           </div>
         </div>
       </div>
@@ -96,6 +142,15 @@ export const DevelopmentCard: React.FC<DevelopmentCardProps> = ({ development, f
           <span className="text-slate-300 font-medium">{development.source_name}</span>
           <span>•</span>
           <span>{formattedDate}</span>
+          {isBookmarked && (
+            <>
+              <span>•</span>
+              <span className="text-[11px] text-signal-cyan font-medium flex items-center gap-1">
+                <Bookmark className="h-3 w-3 fill-signal-cyan text-signal-cyan" />
+                <span>Saved</span>
+              </span>
+            </>
+          )}
         </div>
 
         <a

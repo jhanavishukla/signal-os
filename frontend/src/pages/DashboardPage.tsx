@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useMemo } from 'react';
 import { 
   Sparkles, 
   TrendingUp, 
@@ -12,6 +12,7 @@ import { DevelopmentCard } from '../components/DevelopmentCard';
 import { FeedSkeleton } from '../components/FeedSkeleton';
 import { FeedEmptyState } from '../components/FeedEmptyState';
 import { FeedErrorState } from '../components/FeedErrorState';
+import { CategoryNav, CategoryId, CATEGORIES } from '../components/CategoryNav';
 import { NavTab } from '../components/Sidebar';
 
 interface DashboardPageProps {
@@ -25,6 +26,97 @@ interface DashboardPageProps {
   onNavigate: (tab: NavTab) => void;
 }
 
+// Helper to determine if a development belongs to a category
+function matchesCategory(dev: IntelligenceDevelopment, category: CategoryId): boolean {
+  if (category === 'all') return true;
+
+  const title = (dev.title || '').toLowerCase();
+  const summary = (dev.summary || '').toLowerCase();
+  const industry = (dev.industry_name || '').toLowerCase();
+  const topic = (dev.topic_name || '').toLowerCase();
+  const whyItMatters = (dev.why_it_matters || '').toLowerCase();
+  const combined = `${title} ${summary} ${industry} ${topic} ${whyItMatters}`;
+
+  switch (category) {
+    case 'ai':
+      return (
+        industry.includes('artificial intelligence') ||
+        industry.includes('ai') ||
+        topic.includes('agentic') ||
+        topic.includes('reasoning') ||
+        topic.includes('llm') ||
+        combined.includes('deep reasoning') ||
+        combined.includes('model')
+      );
+    case 'technology':
+      return (
+        industry.includes('cloud') ||
+        industry.includes('distributed') ||
+        topic.includes('gpu') ||
+        topic.includes('ebpf') ||
+        topic.includes('wasm') ||
+        combined.includes('infrastructure') ||
+        combined.includes('serverless') ||
+        combined.includes('hypervisor')
+      );
+    case 'startups':
+      return (
+        combined.includes('startup') ||
+        combined.includes('business') ||
+        combined.includes('enterprise') ||
+        combined.includes('market') ||
+        combined.includes('commercial') ||
+        combined.includes('industry') ||
+        combined.includes('consortium')
+      );
+    case 'finance':
+      return (
+        industry.includes('fintech') ||
+        industry.includes('defi') ||
+        topic.includes('settlement') ||
+        topic.includes('auditing') ||
+        topic.includes('trading') ||
+        combined.includes('crypto') ||
+        combined.includes('custodian') ||
+        combined.includes('solvency') ||
+        combined.includes('balance sheet')
+      );
+    case 'cybersecurity':
+      return (
+        topic.includes('auditing') ||
+        topic.includes('zk') ||
+        combined.includes('security') ||
+        combined.includes('cryptographic') ||
+        combined.includes('zero-knowledge') ||
+        combined.includes('proof-of-solvency') ||
+        combined.includes('safety')
+      );
+    case 'science':
+      return (
+        industry.includes('biotech') ||
+        industry.includes('healthcare') ||
+        topic.includes('protein') ||
+        topic.includes('alphafold') ||
+        combined.includes('biology') ||
+        combined.includes('genomic') ||
+        combined.includes('molecular') ||
+        combined.includes('drug discovery') ||
+        combined.includes('clinical')
+      );
+    case 'opensource':
+      return (
+        topic.includes('open-weights') ||
+        combined.includes('open-weights') ||
+        combined.includes('open source') ||
+        combined.includes('open agentic') ||
+        combined.includes('standardized') ||
+        combined.includes('huggingface')
+      );
+    default:
+      return false;
+  }
+}
+
 export const DashboardPage: React.FC<DashboardPageProps> = ({
   profile,
   developments,
@@ -35,8 +127,28 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
   onRetry,
   onNavigate
 }) => {
-  const topDevelopment = developments[0];
-  const recentDevelopments = developments.slice(1, 4);
+  const [selectedCategory, setSelectedCategory] = useState<CategoryId>('all');
+
+  // Filter developments based on selected category
+  const filteredDevelopments = useMemo(() => {
+    return developments.filter(dev => matchesCategory(dev, selectedCategory));
+  }, [developments, selectedCategory]);
+
+  // Compute item counts for each category
+  const itemCounts = useMemo(() => {
+    const counts: Partial<Record<CategoryId, number>> = {
+      all: developments.length,
+    };
+    CATEGORIES.forEach(cat => {
+      if (cat.id !== 'all') {
+        counts[cat.id] = developments.filter(d => matchesCategory(d, cat.id)).length;
+      }
+    });
+    return counts;
+  }, [developments]);
+
+  const topDevelopment = filteredDevelopments[0];
+  const recentDevelopments = filteredDevelopments.slice(1, 4);
   const latestBriefing = briefings[0];
 
   // Calculate trending topics across all industries
@@ -44,6 +156,8 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
     .flatMap(ind => (ind.topics || []).map(t => ({ ...t, industry_name: ind.name })))
     .filter(t => t.is_trending)
     .slice(0, 5);
+
+  const selectedCategoryLabel = CATEGORIES.find(c => c.id === selectedCategory)?.label || 'All Updates';
 
   return (
     <div className="space-y-8 animate-in fade-in duration-300">
@@ -112,11 +226,12 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
       {/* Main Grid: Highlighted Development + Executive Briefing Snapshot */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         {/* Left 2 Cols: Featured & Priority Developments (Intelligence Feed) */}
-        <div className="lg:col-span-2 space-y-6">
+        <div className="lg:col-span-2 space-y-5">
+          {/* Section Header */}
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Sparkles className="h-5 w-5 text-signal-cyan" />
-              <h2 className="text-lg font-bold text-white">Today's Essential Development</h2>
+              <h2 className="text-lg font-bold text-white">Intelligence Feed</h2>
             </div>
             <button 
               onClick={() => onNavigate('radar')}
@@ -127,6 +242,13 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
             </button>
           </div>
 
+          {/* Interactive Category Navigation Bar */}
+          <CategoryNav
+            selectedCategory={selectedCategory}
+            onSelectCategory={setSelectedCategory}
+            itemCounts={itemCounts}
+          />
+
           {/* Conditional feed rendering: Loading, Error, Empty, or Content */}
           {isLoading ? (
             <FeedSkeleton count={3} featured={true} />
@@ -135,22 +257,34 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
               message={error} 
               onRetry={onRetry || (() => onNavigate('radar'))} 
             />
-          ) : developments.length === 0 ? (
+          ) : filteredDevelopments.length === 0 ? (
             <FeedEmptyState
-              title="No updates available right now"
-              description="Your intelligence feed is clear. As new breakthroughs, research papers, or regulatory shifts occur, they will appear here automatically."
+              title={`No updates in ${selectedCategoryLabel}`}
+              description={`There are currently no intelligence updates matching the "${selectedCategoryLabel}" category. Click "All Updates" to view the full intelligence feed.`}
+              hasFilters={selectedCategory !== 'all'}
+              onResetFilters={() => setSelectedCategory('all')}
             />
           ) : (
-            <>
+            <div className="space-y-6">
               {topDevelopment && (
-                <DevelopmentCard development={topDevelopment} featured={true} />
+                <div>
+                  <div className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2.5 flex items-center justify-between">
+                    <span>Essential Development</span>
+                    {selectedCategory !== 'all' && (
+                      <span className="text-signal-cyan font-mono normal-case">
+                        Filtered by {selectedCategoryLabel}
+                      </span>
+                    )}
+                  </div>
+                  <DevelopmentCard development={topDevelopment} featured={true} />
+                </div>
               )}
 
               {/* Recent Signals List */}
               {recentDevelopments.length > 0 && (
-                <div className="space-y-4 pt-4">
-                  <h3 className="text-sm font-semibold text-slate-300 uppercase tracking-wider">
-                    Recently Discovered Developments
+                <div className="space-y-3.5 pt-2">
+                  <h3 className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
+                    Additional Signals ({recentDevelopments.length})
                   </h3>
                   <div className="space-y-3">
                     {recentDevelopments.map((dev) => (
@@ -159,7 +293,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                   </div>
                 </div>
               )}
-            </>
+            </div>
           )}
         </div>
 

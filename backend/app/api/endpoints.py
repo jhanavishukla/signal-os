@@ -5,10 +5,13 @@ from app.schemas.schemas import (
     IndustryBase,
     TopicBase,
     DevelopmentBase,
+    DevelopmentCreate,
+    DevelopmentSourceBase,
     BriefingItem,
     UserProfileBase,
     UserProfileUpdate
 )
+from app.services.ingestion_service import ingest_development
 
 router = APIRouter()
 
@@ -126,30 +129,57 @@ def get_intelligence(
 
     cursor.execute(query, tuple(params))
     rows = cursor.fetchall()
-    developments = [
-        DevelopmentBase(
-            id=r["id"],
-            title=r["title"],
-            summary=r["summary"],
-            why_it_matters=r["why_it_matters"],
-            implications=r["implications"],
-            industry_id=r["industry_id"],
-            industry_name=r["industry_name"],
-            topic_id=r["topic_id"],
-            topic_name=r["topic_name"],
-            source_name=r["source_name"],
-            source_url=r["source_url"],
-            published_at=str(r["published_at"]),
-            importance_score=r["importance_score"],
-            relevance_score=r["relevance_score"],
-            sentiment=r["sentiment"],
-            status=r["status"],
-            created_at=str(r["created_at"])
+    developments = []
+    for r in rows:
+        cursor.execute("""
+        SELECT id, source_name, source_url, published_at
+        FROM development_sources
+        WHERE development_id = ?
+        """, (r["id"],))
+        source_rows = cursor.fetchall()
+        sources_list = [
+            DevelopmentSourceBase(
+                id=s["id"],
+                source_name=s["source_name"],
+                source_url=s["source_url"],
+                published_at=str(s["published_at"]) if s["published_at"] else None
+            )
+            for s in source_rows
+        ]
+
+        developments.append(
+            DevelopmentBase(
+                id=r["id"],
+                title=r["title"],
+                summary=r["summary"],
+                why_it_matters=r["why_it_matters"],
+                implications=r["implications"],
+                industry_id=r["industry_id"],
+                industry_name=r["industry_name"],
+                topic_id=r["topic_id"],
+                topic_name=r["topic_name"],
+                source_name=r["source_name"],
+                source_url=r["source_url"],
+                sources=sources_list,
+                published_at=str(r["published_at"]),
+                importance_score=r["importance_score"],
+                relevance_score=r["relevance_score"],
+                sentiment=r["sentiment"],
+                status=r["status"],
+                created_at=str(r["created_at"])
+            )
         )
-        for r in rows
-    ]
     conn.close()
     return developments
+
+# Ingest development endpoint with deduplication
+@router.post("/intelligence/ingest")
+def post_ingest_development(data: DevelopmentCreate):
+    """
+    Ingests a new development with automated deduplication and source aggregation.
+    """
+    result = ingest_development(data.dict())
+    return result
 
 # -------------------------------------------------------------
 # Briefings

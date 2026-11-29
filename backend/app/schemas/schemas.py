@@ -18,6 +18,12 @@ class IndustryBase(BaseModel):
     icon: Optional[str] = "Layers"
     topics: Optional[List[TopicBase]] = []
 
+class DevelopmentSourceBase(BaseModel):
+    id: Optional[int] = None
+    source_name: str
+    source_url: str
+    published_at: Optional[str] = None
+
 class DevelopmentBase(BaseModel):
     id: int
     title: str
@@ -30,12 +36,28 @@ class DevelopmentBase(BaseModel):
     topic_name: Optional[str] = None
     source_name: str
     source_url: str
+    sources: Optional[List[DevelopmentSourceBase]] = []
     published_at: str
     importance_score: float
     relevance_score: float
     sentiment: str
     status: str
     created_at: str
+
+class DevelopmentCreate(BaseModel):
+    title: str
+    summary: str
+    why_it_matters: str
+    implications: Optional[str] = None
+    industry_id: int
+    topic_id: Optional[int] = None
+    source_name: str
+    source_url: str
+    published_at: Optional[str] = None
+    importance_score: Optional[float] = 7.5
+    relevance_score: Optional[float] = 8.0
+    sentiment: Optional[str] = "neutral"
+    status: Optional[str] = "verified"
 
 class BriefingItem(BaseModel):
     id: int

@@ -109,6 +109,19 @@ def init_db():
     )
     """)
 
+    # 7. Secondary sources for deduplicated signals
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS development_sources (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        development_id INTEGER NOT NULL,
+        source_name TEXT NOT NULL,
+        source_url TEXT NOT NULL,
+        published_at TIMESTAMP,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (development_id) REFERENCES intelligence_developments(id) ON DELETE CASCADE
+    )
+    """)
+
     conn.commit()
     conn.close()
 
